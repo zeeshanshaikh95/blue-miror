@@ -19,6 +19,12 @@ blob-report/
 !.env.example
 !**/.env.example
 
+# Accidental shell output from local Windows service commands
+/query
+/stop
+/delete
+/qc
+
 # Logs
 logs/
 *.log
