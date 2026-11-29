@@ -124,6 +124,12 @@ const actionMap: Array<{ pattern: RegExp; method?: string; action: string; entit
     entity: 'settings',
   },
   {
+    pattern: /^\/api\/admin\/appointments\/bulk-delete$/,
+    method: 'POST',
+    action: 'appointment.bulk_delete',
+    entity: 'appointment',
+  },
+  {
     pattern: /^\/api\/admin\/appointments\/[^/]+$/,
     method: 'PATCH',
     action: 'appointment.update',

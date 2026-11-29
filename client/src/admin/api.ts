@@ -481,6 +481,14 @@ export function deleteAppointment(id: string): Promise<{ deleted: boolean }> {
   });
 }
 
+/** Removes a batch of appointments in one request after a CSV export. */
+export function deleteAppointments(ids: string[]): Promise<{ deleted: number }> {
+  return adminRequest<{ deleted: number }>('/admin/appointments/bulk-delete', {
+    method: 'POST',
+    body: { ids },
+  });
+}
+
 export function markAppointmentDone(id: string, done: boolean): Promise<AdminAppointment> {
   return adminRequest<AdminAppointment>(`/admin/appointments/${id}/done`, {
     method: 'PATCH',

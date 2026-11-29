@@ -76,6 +76,15 @@ export const ManualAppointmentDoneSchema = z
   .object({ done: z.boolean() })
   .strict();
 
+export const BulkAppointmentDeleteSchema = z
+  .object({
+    ids: z
+      .array(z.string().trim().regex(/^[a-f0-9]{24}$/i, 'Invalid appointment id.'))
+      .min(1)
+      .max(500),
+  })
+  .strict();
+
 export const AppointmentUpdateSchema = z
   .object({
     status: z.enum(appointmentStatuses).optional(),

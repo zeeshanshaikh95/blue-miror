@@ -175,6 +175,46 @@ describe('appointments inbox', () => {
     expect(await Appointment.findById(created._id)).toBeNull();
   });
 
+  it('bulk-deletes only the exported appointment ids', async () => {
+    const first = await Appointment.create(appointment({ fullName: 'Exported one' }));
+    const second = await Appointment.create(
+      appointment({ fullName: 'Exported two', phone: '07700900222' }),
+    );
+    const kept = await Appointment.create(
+      appointment({ fullName: 'Not exported', phone: '07700900333' }),
+    );
+
+    const response = await request(app)
+      .post('/api/admin/appointments/bulk-delete')
+      .set(bearer(token))
+      .send({ ids: [first._id.toString(), second._id.toString()] });
+
+    expect(response.status).toBe(200);
+    expect(response.body.data.deleted).toBe(2);
+    expect(await Appointment.findById(first._id)).toBeNull();
+    expect(await Appointment.findById(second._id)).toBeNull();
+    expect(await Appointment.findById(kept._id)).not.toBeNull();
+  });
+
+  it('rejects an invalid or empty bulk-delete payload', async () => {
+    const empty = await request(app)
+      .post('/api/admin/appointments/bulk-delete')
+      .set(bearer(token))
+      .send({ ids: [] });
+    expect(empty.status).toBe(422);
+
+    const invalid = await request(app)
+      .post('/api/admin/appointments/bulk-delete')
+      .set(bearer(token))
+      .send({ ids: ['not-an-object-id'] });
+    expect(invalid.status).toBe(422);
+
+    const unauthenticated = await request(app)
+      .post('/api/admin/appointments/bulk-delete')
+      .send({ ids: ['64b7f0f0f0f0f0f0f0f0f0f0'] });
+    expect(unauthenticated.status).toBe(401);
+  });
+
   it('filters by status, searches by reference and rejects unknown statuses', async () => {
     await Appointment.create(appointment({ status: 'confirmed', bookingRef: 'BM-261120-AAAA' }));
     await Appointment.create(appointment({ status: 'pending', bookingRef: 'BM-261120-BBBB' }));

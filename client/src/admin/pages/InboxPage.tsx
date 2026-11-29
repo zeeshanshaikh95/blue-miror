@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CalendarClock, Mail, Plus, Search, Star, X } from 'lucide-react';
+import { CalendarClock, Download, Mail, Plus, Search, Star, Trash2, X } from 'lucide-react';
 
 import {
   createAdminAppointment,
   deleteAppointment,
+  deleteAppointments,
   getAppointment,
   getContactSubmission,
   getEnquiry,
@@ -137,6 +138,9 @@ export function InboxPage() {
   const [confirmDeleteAppointment, setConfirmDeleteAppointment] = useState<string | null>(null);
   const [addOpen, setAddOpen] = useState(false);
   const [addError, setAddError] = useState<string | null>(null);
+  const [isExporting, setIsExporting] = useState(false);
+  const [exportedIds, setExportedIds] = useState<string[] | null>(null);
+  const [confirmDeleteExported, setConfirmDeleteExported] = useState(false);
   const [newAppointment, setNewAppointment] = useState({
     fullName: '',
     phone: '',
@@ -306,6 +310,130 @@ export function InboxPage() {
       }),
   });
 
+  const deleteExported = useMutation({
+    mutationFn: async (ids: string[]) => {
+      let deleted = 0;
+      // The API accepts 500 ids per request; a large export is deleted in batches.
+      for (let index = 0; index < ids.length; index += 500) {
+        const result = await deleteAppointments(ids.slice(index, index + 500));
+        deleted += result.deleted;
+      }
+      return { deleted };
+    },
+    onSuccess: (result) => {
+      const count = result.deleted;
+      push({
+        title: `Deleted ${count} exported appointment${count === 1 ? '' : 's'}`,
+        tone: 'success',
+      });
+      setConfirmDeleteExported(false);
+      setExportedIds(null);
+      invalidateAll();
+    },
+    onError: (error: unknown) =>
+      push({
+        title: 'The exported appointments could not be deleted',
+        description: error instanceof Error ? error.message : undefined,
+        tone: 'error',
+      }),
+  });
+
+  /** Every appointment, across every status, newest first. */
+  async function fetchAllAppointments() {
+    const items: AdminAppointment[] = [];
+    let page = 1;
+    while (page <= 10_000) {
+      const result = await listAppointments({ page, limit: 100 });
+      items.push(...result.items);
+      if (page >= Math.max(1, result.totalPages) || result.items.length === 0) break;
+      page += 1;
+    }
+    // A record created mid-export can shift a page; keep each appointment once.
+    return [...new Map(items.map((item) => [item.id, item])).values()];
+  }
+
+  function csvCell(value: unknown): string {
+    let text = value == null ? '' : String(value);
+    // Stop spreadsheet software from treating a name or note as a formula.
+    if (/^[=+\-@]/.test(text)) text = `'${text}`;
+    if (/[",\r\n]/.test(text)) {
+      return `"${text.replace(/"/g, '""')}"`;
+    }
+    return text;
+  }
+
+  async function handleExportAppointments() {
+    setIsExporting(true);
+    try {
+      const items = await fetchAllAppointments();
+      if (items.length === 0) {
+        setExportedIds(null);
+        push({ title: 'There are no appointments to export', tone: 'info' });
+        return;
+      }
+
+      const headers = [
+        'Booking Ref',
+        'Full Name',
+        'Phone',
+        'Email',
+        'Treatment',
+        'Preferred Date',
+        'Preferred Time',
+        'Status',
+        'Source',
+        'Message',
+        'Admin Notes',
+        'Submitted',
+      ];
+      const rows = items.map((item) =>
+        [
+          item.bookingRef,
+          item.fullName,
+          item.phone,
+          item.email,
+          item.serviceName,
+          item.preferredDate,
+          item.preferredTime,
+          appointmentStatusLabels[item.status] ?? item.status,
+          item.source === 'admin' ? 'Clinic' : 'Website',
+          item.message,
+          item.adminNotes,
+          item.createdAt,
+        ]
+          .map(csvCell)
+          .join(','),
+      );
+      // The BOM keeps names and accents correct when the file opens in Excel.
+      const csv = `\uFEFF${[headers.join(','), ...rows].join('\r\n')}`;
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `blue-miror-appointments-${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+
+      setConfirmDeleteExported(false);
+      setExportedIds(items.map((item) => item.id));
+      push({
+        title: `Exported ${items.length} appointment${items.length === 1 ? '' : 's'} to CSV`,
+        description: 'Save the file first. You can then delete exactly these appointments.',
+        tone: 'success',
+      });
+    } catch (error) {
+      push({
+        title: 'The appointments could not be exported',
+        description: error instanceof Error ? error.message : undefined,
+        tone: 'error',
+      });
+    } finally {
+      setIsExporting(false);
+    }
+  }
+
   const moderate = useMutation({
     mutationFn: (input: { id: string; action: 'approve' | 'unpublish' | 'archive' }) =>
       moderateTestimonial(input.id, input.action),
@@ -348,10 +476,30 @@ export function InboxPage() {
         title="Submissions"
         description="Every appointment request, question, message and client story, exactly as it was submitted. Nothing is auto-confirmed or auto-published. Unread enquiries stay until handled; handled enquiries are kept for 24 hours, up to the newest 50. Completed appointments are removed after three days."
         actions={
-          <AdminButton onClick={() => setAddOpen(true)}>
-            <Plus aria-hidden="true" size={15} />
-            Add appointment
-          </AdminButton>
+          <div className="flex flex-wrap gap-2">
+            {tab === 'appointments' ? (
+              <>
+                <AdminButton
+                  variant="secondary"
+                  busy={isExporting}
+                  onClick={() => void handleExportAppointments()}
+                >
+                  <Download aria-hidden="true" size={15} />
+                  Export as CSV
+                </AdminButton>
+                {exportedIds && exportedIds.length > 0 ? (
+                  <AdminButton variant="danger" onClick={() => setConfirmDeleteExported(true)}>
+                    <Trash2 aria-hidden="true" size={15} />
+                    Delete exported ({exportedIds.length})
+                  </AdminButton>
+                ) : null}
+              </>
+            ) : null}
+            <AdminButton onClick={() => setAddOpen(true)}>
+              <Plus aria-hidden="true" size={15} />
+              Add appointment
+            </AdminButton>
+          </div>
         }
       />
 
@@ -832,6 +980,18 @@ export function InboxPage() {
         onConfirm={() =>
           confirmDeleteAppointment && removeAppointment.mutate(confirmDeleteAppointment)
         }
+      />
+
+      <ConfirmDialog
+        open={confirmDeleteExported}
+        title="Delete exported appointments?"
+        message={`This permanently removes the ${exportedIds?.length ?? 0} exported appointment${(exportedIds?.length ?? 0) === 1 ? '' : 's'} from the inbox. Do this only after you have saved the downloaded CSV somewhere safe.`}
+        confirmLabel="Delete exported appointments"
+        busy={deleteExported.isPending}
+        onCancel={() => setConfirmDeleteExported(false)}
+        onConfirm={() => {
+          if (exportedIds && exportedIds.length > 0) deleteExported.mutate(exportedIds);
+        }}
       />
     </div>
   );

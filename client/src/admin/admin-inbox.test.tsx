@@ -76,6 +76,56 @@ describe('Inbox page', () => {
     expect(screen.getAllByText('Pending appointments').length).toBeGreaterThan(0);
   });
 
+  it('exports every appointment to CSV and can then delete exactly those records', async () => {
+    const { state } = mockAdminApi();
+    let exportedBlob: Blob | null = null;
+    const createObjectURL = vi.fn((blob: Blob) => {
+      exportedBlob = blob;
+      return 'blob:appointments';
+    });
+    const revokeObjectURL = vi.fn();
+    Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: createObjectURL });
+    Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, value: revokeObjectURL });
+    const clickSpy = vi.spyOn(HTMLElement.prototype, 'click').mockImplementation(() => {});
+
+    renderInbox();
+    await screen.findByText('BM-261120-AB12 · Ayesha Khan');
+
+    fireEvent.click(screen.getByRole('button', { name: /Export as CSV/i }));
+
+    expect(await screen.findByText(/Exported 2 appointments to CSV/i)).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    const anchor = clickSpy.mock.instances[0] as HTMLAnchorElement;
+    expect(anchor.download).toMatch(/^blue-miror-appointments-\d{4}-\d{2}-\d{2}\.csv$/);
+    expect(createObjectURL).toHaveBeenCalledTimes(1);
+    expect(revokeObjectURL).toHaveBeenCalledTimes(1);
+
+    expect(exportedBlob).not.toBeNull();
+    const csv = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = () => reject(reader.error);
+      reader.readAsText(exportedBlob as Blob);
+    });
+    expect(csv).toContain('Booking Ref,Full Name,Phone');
+    expect(csv).toContain('BM-261120-AB12');
+    expect(csv).toContain('BM-261119-CD34');
+
+    fireEvent.click(screen.getByRole('button', { name: /Delete exported \(2\)/i }));
+
+    const dialog = await screen.findByRole('dialog');
+    expect(
+      within(dialog).getByText(/permanently removes the 2 exported appointments/i),
+    ).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete exported appointments' }));
+
+    expect(await screen.findByText('Deleted 2 exported appointments')).toBeInTheDocument();
+    expect(state.appointments).toHaveLength(0);
+
+    clickSpy.mockRestore();
+  });
+
   it('filters by search term and shows an empty state when nothing matches', async () => {
     mockAdminApi();
     renderInbox();

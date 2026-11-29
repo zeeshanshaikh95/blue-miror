@@ -218,6 +218,17 @@ export function handleInboxRequest(
     return jsonResponse({ success: true, data: paginate(filtered, page, limit) });
   }
 
+  if (path === '/admin/appointments/bulk-delete' && method === 'POST') {
+    const ids = Array.isArray(body.ids) ? (body.ids as string[]) : [];
+    const before = inbox.appointments.length;
+    state.appointments = inbox.appointments.filter((item) => !ids.includes(item.id));
+
+    return jsonResponse({
+      success: true,
+      data: { deleted: before - state.appointments.length },
+    });
+  }
+
   const appointmentMatch = /^\/admin\/appointments\/([^/]+)$/.exec(path);
   if (appointmentMatch) {
     const id = appointmentMatch[1];
@@ -225,6 +236,11 @@ export function handleInboxRequest(
     if (!existing) return fail(404, 'APPOINTMENT_NOT_FOUND', 'Appointment not found.');
 
     if (method === 'GET') return jsonResponse({ success: true, data: existing });
+
+    if (method === 'DELETE') {
+      state.appointments = inbox.appointments.filter((item) => item.id !== id);
+      return jsonResponse({ success: true, data: { deleted: true } });
+    }
 
     if (method === 'PATCH') {
       const nextStatus = body.status as AdminAppointment['status'] | undefined;

@@ -4,6 +4,7 @@ import mongoose, { isValidObjectId } from 'mongoose';
 import { Appointment, ContactSubmission, Enquiry, Testimonial } from '../models/index.js';
 import {
   AppointmentUpdateSchema,
+  BulkAppointmentDeleteSchema,
   ContactUpdateSchema,
   EnquiryUpdateSchema,
   InboxListQuerySchema,
@@ -174,6 +175,18 @@ inboxRouter.delete('/admin/appointments/:id', async (request, response) => {
   }
 
   response.json({ success: true, data: { deleted: true } });
+});
+
+/** Deletes exactly the appointments that were just exported to CSV. */
+inboxRouter.post('/admin/appointments/bulk-delete', async (request, response) => {
+  const { ids } = BulkAppointmentDeleteSchema.parse(request.body);
+  // `trusted` preserves the $in operator under the global sanitizeFilter.
+  const result = await Appointment.deleteMany({ _id: mongoose.trusted({ $in: ids }) });
+
+  response.json({
+    success: true,
+    data: { deleted: result.deletedCount ?? 0 },
+  });
 });
 
 inboxRouter.get('/admin/appointments/:id', async (request, response) => {
