@@ -42,6 +42,46 @@ const principles = [
   },
 ];
 
+/** Keeps the first paint close to the final hero instead of flashing a different layout. */
+function HomeHeroSkeleton() {
+  return (
+    <section
+      className="relative overflow-hidden bg-brand-indigo-deep"
+      role="status"
+      aria-label="Loading the homepage"
+    >
+      <div className="aspect-[16/10] max-h-[44svh] w-full bg-[radial-gradient(circle_at_30%_25%,rgba(66,66,115,0.95),rgba(38,37,75,1))] lg:hidden">
+        <div className="size-full animate-pulse bg-brand-indigo/60 motion-reduce:animate-none" />
+      </div>
+
+      <Container className="relative lg:flex lg:min-h-[88svh] lg:flex-col lg:justify-center lg:pt-20 lg:pb-44">
+        <div className="pt-7 pb-8 lg:max-w-[48rem] lg:pt-0 lg:pb-0">
+          <div className="flex items-center gap-3">
+            <span aria-hidden="true" className="h-px w-8 bg-brand-gold/60 lg:w-14" />
+            <span className="h-2 w-36 animate-pulse rounded-full bg-brand-gold/30 motion-reduce:animate-none" />
+          </div>
+
+          <div className="mt-4 space-y-2.5 lg:mt-6 lg:space-y-4">
+            <span className="block h-9 w-[88%] animate-pulse rounded-sm bg-brand-ivory/10 motion-reduce:animate-none lg:h-24" />
+            <span className="block h-9 w-[64%] animate-pulse rounded-sm bg-brand-ivory/10 motion-reduce:animate-none lg:h-24" />
+          </div>
+
+          <div className="mt-4 space-y-2.5 lg:mt-6 lg:max-w-xl">
+            <span className="block h-3.5 w-full animate-pulse rounded-full bg-brand-ivory/10 motion-reduce:animate-none" />
+            <span className="block h-3.5 w-[90%] animate-pulse rounded-full bg-brand-ivory/10 motion-reduce:animate-none" />
+            <span className="block h-3.5 w-[70%] animate-pulse rounded-full bg-brand-ivory/10 motion-reduce:animate-none" />
+          </div>
+
+          <div className="mt-6 flex flex-col gap-3 sm:flex-row lg:mt-9">
+            <span className="block h-12 w-full animate-pulse rounded-full bg-brand-gold/25 motion-reduce:animate-none sm:w-52" />
+            <span className="block h-12 w-full animate-pulse rounded-full border border-brand-ivory/15 bg-brand-ivory/5 motion-reduce:animate-none sm:w-52" />
+          </div>
+        </div>
+      </Container>
+    </section>
+  );
+}
+
 export function HomePage() {
   const settingsQuery = useSiteSettings();
   const settings = settingsQuery.data;
@@ -118,7 +158,9 @@ export function HomePage() {
     <>
       <Seo description="Blue Miror is a salon and aesthetic clinic in Mira Road — facials, hair, nails, makeup and advanced skin care, with a full published menu and WhatsApp booking." />
 
-      {slides.length > 0 ? (
+      {settingsQuery.isPending ? (
+        <HomeHeroSkeleton />
+      ) : slides.length > 0 ? (
         <HeroSlider slides={slides} highlights={highlights} />
       ) : (
         <section className="relative isolate overflow-hidden bg-brand-indigo-deep">
@@ -131,11 +173,9 @@ export function HomePage() {
                 fetchPriority="high"
               />
             ) : (
-              <BrandVisual
-                variant="bloom"
-                label="Salon photography pending"
-                className="size-full"
-              />
+              <div className="size-full bg-[radial-gradient(circle_at_22%_18%,#424273_0%,#26254B_58%,#1B1A38_100%)]">
+                <div className="size-full bg-[radial-gradient(circle_at_78%_28%,rgba(7,124,179,0.28),transparent_58%)]" />
+              </div>
             )}
             <div className="absolute inset-0 bg-[linear-gradient(100deg,rgba(20,19,39,0.94)_0%,rgba(20,19,39,0.78)_45%,rgba(20,19,39,0.35)_100%)]" />
             <div className="absolute inset-x-0 bottom-0 h-2/3 bg-[linear-gradient(0deg,rgba(20,19,39,0.9),transparent)]" />
