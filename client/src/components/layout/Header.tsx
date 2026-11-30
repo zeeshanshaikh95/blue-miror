@@ -83,7 +83,7 @@ export function Header() {
       </div>
 
       <div className="border-b border-brand-line/70 bg-brand-ivory/95 shadow-[0_10px_30px_-24px_rgba(38,37,75,0.5)] backdrop-blur-md">
-        <Container className="flex h-[76px] items-center justify-between gap-5 lg:h-[92px]">
+        <Container className="relative flex h-[76px] items-center justify-between gap-5 lg:h-[92px]">
           <div className="flex items-center gap-4">
             <Link to="/" aria-label="Blue Miror home" className="flex shrink-0 items-center py-1">
               <img
@@ -94,12 +94,26 @@ export function Header() {
                 className="h-[56px] w-auto lg:h-[70px]"
               />
             </Link>
-            <span aria-hidden="true" className="hidden h-9 w-px bg-brand-line sm:block" />
-            <span className="hidden max-w-[7.5rem] text-[0.6rem] leading-4 tracking-[0.2em] text-brand-muted uppercase sm:block">
+            <span aria-hidden="true" className="hidden h-9 w-px bg-brand-line lg:block" />
+            <span className="hidden max-w-[7.5rem] text-[0.6rem] leading-4 tracking-[0.2em] text-brand-muted uppercase lg:block">
               Salon
               <br /> &amp; Aesthetic Clinic
             </span>
           </div>
+
+          <Link
+            to="/"
+            className="absolute top-1/2 left-1/2 flex -translate-x-1/2 -translate-y-1/2 flex-col items-center py-1 whitespace-nowrap lg:hidden"
+          >
+            <span className="font-display text-[1.35rem] leading-none font-medium tracking-[0.14em] text-brand-indigo uppercase sm:text-[1.75rem]">
+              Blue Miror
+            </span>
+            <span className="mt-1.5 hidden items-center gap-2 text-[0.5rem] font-medium tracking-[0.2em] text-brand-gold-deep uppercase sm:flex">
+              <span aria-hidden="true" className="h-px w-4 bg-brand-gold/60" />
+              Salon &amp; Aesthetic Clinic
+              <span aria-hidden="true" className="h-px w-4 bg-brand-gold/60" />
+            </span>
+          </Link>
 
           <nav aria-label="Primary" className="hidden items-center gap-7 lg:flex">
             {navigation.map((item) => (
